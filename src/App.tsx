@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   ChevronDown,
@@ -62,6 +62,8 @@ const locations = [
   '2 y Medio',
   'Puerto Romero',
 ];
+const publishLocations = locations.filter((loc) => loc !== 'Todo Puerto Boyacá');
+
 const placeholderImage =
   'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 675"%3E%3Crect width="900" height="675" fill="%23123B5D"/%3E%3Ccircle cx="710" cy="150" r="210" fill="%2316A6A1" fill-opacity=".55"/%3E%3Cpath d="M0 520 220 330l140 110 170-200 370 310H0z" fill="%23FF9F43" fill-opacity=".85"/%3E%3C/svg%3E';
 
@@ -73,15 +75,11 @@ async function fetchListings(params?: { category?: string; q?: string; location?
   if (params?.category && params.category !== 'Todo' && params.category !== 'Todas') {
     query = query.eq('category', params.category);
   }
-  
-  // CORRECCIÓN AQUÍ: Ignorar el filtro si está seleccionado 'Todo Puerto Boyacá'
-  if (
-    params?.location &&
-    params.location !== 'Todo Puerto Boyacá' &&
-    params.location !== 'Toda Bogotá'
-  ) {
+
+  if (params?.location && params.location !== 'Todo Puerto Boyacá') {
     query = query.ilike('location', `%${params.location}%`);
   }
+
   if (params?.q && params.q.trim() !== '') {
     query = query.or(`title.ilike.%${params.q.trim()}%,description.ilike.%${params.q.trim()}%`);
   }
@@ -104,14 +102,14 @@ async function fetchListings(params?: { category?: string; q?: string; location?
     price: Number(row.price),
     description: row.description,
     condition: row.condition || 'Usado',
-    location: row.location || 'Chapinero',
+    location: row.location || 'Centro',
     image: row.image,
     gallery: row.gallery?.length ? row.gallery : [row.image],
     createdAt: row.created_at || new Date().toISOString(),
     status: row.status,
     seller: {
-      id: row.seller_id || 'user-demo',
-      name: row.seller_name || 'Vendedor del barrio',
+      id: row.seller_id || 'user-local',
+      name: row.seller_name || 'Vecino de Puerto Boyacá',
       rating: Number(row.seller_rating || 5.0),
       verified: Boolean(row.seller_verified),
       phone: row.seller_phone || null,
@@ -130,49 +128,19 @@ async function fetchListingById(id: string): Promise<Listing> {
     price: Number(row.price),
     description: row.description,
     condition: row.condition || 'Usado',
-    location: row.location || 'Chapinero',
+    location: row.location || 'Centro',
     image: row.image,
     gallery: row.gallery?.length ? row.gallery : [row.image],
     createdAt: row.created_at || new Date().toISOString(),
     status: row.status,
     seller: {
-      id: row.seller_id || 'user-demo',
-      name: row.seller_name || 'Vendedor',
+      id: row.seller_id || 'user-local',
+      name: row.seller_name || 'Vecino de Puerto Boyacá',
       rating: Number(row.seller_rating || 5.0),
       verified: Boolean(row.seller_verified),
       phone: row.seller_phone || null,
     },
   };
-}
-
-async function createListingInDb(form: any, user: any): Promise<Listing> {
-  const rawPhone = form.phone.replace(/\D/g, '');
-  const whatsappPhone = rawPhone.startsWith('57') ? rawPhone : `57${rawPhone}`;
-
-  const rowData: any = {
-    title: form.title,
-    category: form.category,
-    price: Number(form.price),
-    description: form.description,
-    condition: form.condition,
-    location: form.location,
-    image: form.image || placeholderImage,
-    gallery: [form.image || placeholderImage],
-    status: 'active',
-    seller_name: user?.user_metadata?.name || user?.email?.split('@')[0] || 'Vecino',
-    seller_rating: 5.0,
-    seller_verified: true,
-    seller_phone: whatsappPhone,
-  };
-
-  if (user?.id) {
-    rowData.seller_id = user.id;
-  }
-
-  const { data, error } = await supabase.from('listings').insert([rowData]).select().single();
-  if (error) throw error;
-
-  return fetchListingById(data.id);
 }
 
 async function uploadListingImages(files: File[], userId: string): Promise<string[]> {
@@ -202,7 +170,7 @@ async function uploadListingImages(files: File[], userId: string): Promise<strin
 
 // --- UTILIDADES ---
 
-function initials(name = 'Tu') {
+function initials(name = 'PB') {
   return name.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase();
 }
 
@@ -263,7 +231,7 @@ function Brand() {
       <div className="flex h-10 items-center overflow-visible">
         <img
           src="/logo-revo.png"
-          alt="REVO Mercado Local"
+          alt="REVO Mercado Local Puerto Boyacá"
           className="h-16 w-auto max-w-none origin-left scale-125 object-contain transition duration-200 group-hover:scale-[1.32] sm:h-20"
         />
       </div>
@@ -283,7 +251,7 @@ function Avatar({ name, small = false }: { name?: string; small?: boolean }) {
   );
 }
 
-// --- APP SHELL CON MENÚ MÓVIL TOTALMENTE FUNCIONAL ---
+// --- APP SHELL ---
 
 function AppShell({ children, currentUser, onLogout }: { children: React.ReactNode; currentUser: any; onLogout: () => void }) {
   const [location] = useLocation();
@@ -380,7 +348,6 @@ function AppShell({ children, currentUser, onLogout }: { children: React.ReactNo
               </div>
             )}
 
-            {/* BOTÓN HAMBURGUESA / CERRAR PARA PANTALLAS PEQUEÑAS */}
             <button
               aria-label="Abrir menú"
               className="rounded-xl p-2 text-primary hover:bg-muted lg:hidden"
@@ -391,7 +358,6 @@ function AppShell({ children, currentUser, onLogout }: { children: React.ReactNo
           </div>
         </div>
 
-        {/* MENÚ MÓVIL DESPLEGABLE */}
         {menuOpen && (
           <div className="border-t bg-card px-4 py-5 shadow-2xl lg:hidden animate-fade">
             <nav className="flex flex-col gap-2">
@@ -473,8 +439,8 @@ function AppShell({ children, currentUser, onLogout }: { children: React.ReactNo
       <footer className="border-t bg-card">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
           <Brand />
-          <span>El barrio encuentra lo que necesita.</span>
-          <span className="font-mono text-xs">REVO / 2026</span>
+          <span>Puerto Boyacá encuentra lo que necesita.</span>
+          <span className="font-mono text-xs">REVO Puerto Boyacá / 2026</span>
         </div>
       </footer>
     </div>
@@ -498,7 +464,7 @@ function SearchBar({ initialValue = '', onSubmit, large = false }: { initialValu
       <input
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="¿Qué estás buscando hoy?"
+        placeholder="¿Qué estás buscando hoy en Puerto Boyacá?"
         className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-primary outline-none placeholder:text-muted-foreground"
       />
       <button
@@ -546,7 +512,7 @@ function ListingCard({ listing }: { listing: Listing }) {
   );
 }
 
-// --- HOME CON SELECTOR DE UBICACIÓN DESPLEGABLE INTERACTIVO ---
+// --- HOME ---
 
 function Home() {
   const [, setLocation] = useLocation();
@@ -569,10 +535,7 @@ function Home() {
 
   return (
     <div className="animate-fade">
-      {/* SECCIÓN HERO SIN RECORTE DE MENÚ */}
       <section className="relative -mx-4 bg-primary px-4 pb-14 pt-12 text-primary-foreground sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 lg:pb-20 lg:pt-20">
-        
-        {/* Círculos decorativos encapsulados con overflow-hidden */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -right-24 -top-28 h-80 w-80 rounded-full border-[36px] border-secondary/20" />
           <div className="absolute bottom-[-5rem] left-[35%] h-52 w-52 rounded-full border-[28px] border-accent/15" />
@@ -582,21 +545,20 @@ function Home() {
           <div className="max-w-2xl animate-rise">
             <p className="mb-3 sm:mb-4 flex items-center gap-2 text-xs sm:text-sm font-bold tracking-wide text-accent">
               <Sparkles size={16} />
-              LO QUE BUSCAS, CERCA DE TI
+              MERCADO LOCAL PUERTO BOYACÁ
             </p>
             <h1 className="text-balance text-3xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
               Tu barrio tiene<br />
               <span className="text-accent">muchas historias.</span>
             </h1>
             <p className="mt-4 sm:mt-5 max-w-lg text-sm sm:text-base leading-relaxed text-white/75 lg:text-lg">
-              Encuentra, vende y vuelve a darle vida a cosas buenas. Entre vecinos, todo se siente más cerca.
+              Compra y vende motocicletas, repuestos y artículos usados en Puerto Boyacá. Entre vecinos, todo se siente más cerca.
             </p>
           </div>
 
           <div className="mt-8 sm:mt-9 max-w-3xl animate-rise">
             <SearchBar large onSubmit={handleSearch} />
 
-            {/* SELECTOR DESPLEGABLE EN EL HERO */}
             <div className="relative mt-4 flex items-center gap-2 text-xs sm:text-sm text-white/80">
               <MapPin size={16} className="text-accent shrink-0" />
               <span>Explorando</span>
@@ -610,9 +572,9 @@ function Home() {
               </button>
 
               {locationDropdown && (
-                <div className="absolute left-0 sm:left-24 top-full mt-2 z-50 w-60 rounded-2xl border bg-card p-2 text-primary shadow-2xl animate-fade max-h-72 overflow-y-auto">
+                <div className="absolute left-0 sm:left-24 top-full mt-2 z-50 w-64 rounded-2xl border bg-card p-2 text-primary shadow-2xl animate-fade max-h-72 overflow-y-auto">
                   <p className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b mb-1">
-                    Cambiar Barrio / Sector
+                    Barrios de Puerto Boyacá
                   </p>
                   {locations.map((loc) => (
                     <button
@@ -640,7 +602,7 @@ function Home() {
         <section className="py-8 sm:py-9">
           <div className="flex items-end justify-between gap-4">
             <div>
-              <p className="text-xs sm:text-sm font-semibold text-secondary">Explora tu comuna</p>
+              <p className="text-xs sm:text-sm font-semibold text-secondary">Explora tu municipio</p>
               <h2 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-primary">
                 ¿Qué te gustaría encontrar?
               </h2>
@@ -669,7 +631,7 @@ function Home() {
         <section className="pb-16">
           <div className="mb-6 flex items-end justify-between">
             <div>
-              <p className="text-xs sm:text-sm font-semibold text-secondary">Recién llegados</p>
+              <p className="text-xs sm:text-sm font-semibold text-secondary">Recién llegados en Puerto Boyacá</p>
               <h2 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight text-primary">
                 Cosas buenas, cerca
               </h2>
@@ -683,14 +645,14 @@ function Home() {
             <LoadingBlocks />
           ) : isError ? (
             <StateMessage
-              title="No pudimos cargar el barrio"
-              body="Revisa tu conexión y vuelve a intentarlo."
+              title="No pudimos cargar las publicaciones"
+              body="Revisa tu conexión a internet y vuelve a intentarlo."
               onRetry={() => refetch()}
             />
           ) : listings.length === 0 ? (
             <StateMessage
-              title="Todavía no hay publicaciones en esta zona"
-              body="Sé la primera persona en compartir algo en esta comuna."
+              title="Todavía no hay publicaciones en este sector"
+              body="Sé la primera persona en publicar una moto o artículo en este barrio de Puerto Boyacá."
             />
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -701,14 +663,13 @@ function Home() {
           )}
         </section>
 
-        {/* BANNER ORIGINAL: TU PRIMER AVISO */}
         <section className="mb-16 grid overflow-hidden rounded-3xl bg-secondary p-7 text-white sm:grid-cols-[1.3fr_1fr] sm:p-10">
           <div>
             <p className="text-sm font-bold uppercase tracking-widest text-accent">
               Tu primer aviso
             </p>
             <h2 className="mt-3 max-w-md text-3xl font-bold leading-tight">
-              Lo que ya no usas puede ser justo lo que alguien necesita.
+              Lo que ya no usas puede ser justo lo que un vecino necesita.
             </h2>
             <Link
               href="/publicar"
@@ -747,7 +708,7 @@ function SearchPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs sm:text-sm font-semibold text-secondary">Explorador local</p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-primary">Buscar en el barrio</h1>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-bold tracking-tight text-primary">Buscar en Puerto Boyacá</h1>
         </div>
         <Link
           href="/publicar"
@@ -778,7 +739,7 @@ function SearchPage() {
           </select>
 
           <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Comuna
+            Barrio / Sector
           </label>
           <select
             value={location}
@@ -793,7 +754,7 @@ function SearchPage() {
           <button
             onClick={() => {
               setCategory('Todo');
-              setSearchLocation('Toda Bogotá');
+              setSearchLocation('Todo Puerto Boyacá');
               setTerm('');
             }}
             className="w-full rounded-xl border px-3 py-2.5 text-sm font-semibold text-primary hover:bg-muted"
@@ -817,7 +778,7 @@ function SearchPage() {
           </div>
 
           <p className="mb-5 text-sm text-muted-foreground">
-            <span className="font-bold text-primary">{listings.length}</span> resultados para tu búsqueda
+            <span className="font-bold text-primary">{listings.length}</span> resultados en Puerto Boyacá
           </p>
 
           {isLoading ? (
@@ -831,7 +792,7 @@ function SearchPage() {
           ) : listings.length === 0 ? (
             <StateMessage
               title="No encontramos eso todavía"
-              body="Prueba con otra palabra, comuna o categoría."
+              body="Prueba con otra palabra, barrio o categoría."
             />
           ) : (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -871,7 +832,6 @@ function DetailPage({ currentUser }: { currentUser: any }) {
 
       if (error) throw error;
 
-      // Actualiza tanto el detalle como el catálogo principal
       await queryClient.invalidateQueries({ queryKey: ['listings'] });
       await refetch();
     } catch (err) {
@@ -907,7 +867,7 @@ function DetailPage({ currentUser }: { currentUser: any }) {
 
   const whatsappUrl = listing.seller.phone
     ? `https://wa.me/${listing.seller.phone}?text=${encodeURIComponent(
-        `Hola, me interesa tu publicación: ${listing.title}`
+        `Hola ${listing.seller.name}, me interesa tu publicación en Mercado Local Puerto Boyacá: ${listing.title}`
       )}`
     : '#';
 
@@ -928,7 +888,6 @@ function DetailPage({ currentUser }: { currentUser: any }) {
       </Link>
 
       <div className="grid gap-8 lg:grid-cols-[1.1fr_.9fr]">
-        {/* GALERÍA */}
         <div>
           <div className="relative overflow-hidden rounded-3xl border bg-muted">
             <img
@@ -964,7 +923,6 @@ function DetailPage({ currentUser }: { currentUser: any }) {
           )}
         </div>
 
-        {/* INFORMACIÓN Y ACCIONES */}
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded-lg bg-accent/20 px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest text-primary">
@@ -990,7 +948,7 @@ function DetailPage({ currentUser }: { currentUser: any }) {
             </span>
             <span className="flex items-center gap-1">
               <MapPin size={15} />
-              {listing.location}
+              {listing.location}, Puerto Boyacá
             </span>
             <span>Publicado {formatDate(listing.createdAt).toLowerCase()}</span>
           </div>
@@ -1021,7 +979,6 @@ function DetailPage({ currentUser }: { currentUser: any }) {
             </Link>
           </div>
 
-          {/* PANEL DE CONTROL SI ES EL DUEÑO */}
           {isOwner && !isSold && (
             <div className="mt-6 rounded-2xl border border-secondary/30 bg-secondary/10 p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-secondary">
@@ -1046,7 +1003,6 @@ function DetailPage({ currentUser }: { currentUser: any }) {
             </div>
           )}
 
-          {/* BOTONES DE CONTACTO PARA COMPRADORES */}
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             {isSold ? (
               <div className="flex-1 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3.5 text-center text-sm font-bold text-destructive">
@@ -1120,10 +1076,9 @@ function PublishPage({ currentUser }: { currentUser: any }) {
   const [price, setPrice] = useState('');
   const [condition, setCondition] = useState('Usado');
   const [location, setListingLocation] = useState('Centro');
-  const [description, setDescription] = useState('');
   const [phone, setPhone] = useState('');
-  
-  // Estados para galería de imágenes
+  const [description, setDescription] = useState('');
+
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -1132,7 +1087,7 @@ function PublishPage({ currentUser }: { currentUser: any }) {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const newFiles = Array.from(e.target.files);
-    const totalFiles = [...selectedFiles, ...newFiles].slice(0, 5); // Máximo 5 fotos
+    const totalFiles = [...selectedFiles, ...newFiles].slice(0, 5);
 
     setSelectedFiles(totalFiles);
     const newPreviews = totalFiles.map((file) => URL.createObjectURL(file));
@@ -1151,16 +1106,17 @@ function PublishPage({ currentUser }: { currentUser: any }) {
     setError('');
 
     if (selectedFiles.length === 0) {
-      setError('Por favor selecciona al menos una fotografía del producto.');
+      setError('Por favor selecciona al menos una fotografía del producto o motocicleta.');
       return;
     }
 
+    const cleanPhone = phone.replace(/\D/g, '');
+    const formattedPhone = cleanPhone ? (cleanPhone.startsWith('57') ? cleanPhone : `57${cleanPhone}`) : null;
+
     setUploading(true);
     try {
-      // 1. Subir imágenes a Supabase Storage
       const uploadedUrls = await uploadListingImages(selectedFiles, currentUser.id);
 
-      // 2. Guardar anuncio en PostgreSQL usando los nombres reales de tus columnas (image y gallery)
       const { error: insertError } = await supabase.from('listings').insert({
         title,
         category,
@@ -1172,9 +1128,10 @@ function PublishPage({ currentUser }: { currentUser: any }) {
         gallery: uploadedUrls,
         status: 'active',
         seller_id: currentUser.id,
-        seller_name: currentUser.user_metadata?.name || currentUser.user_metadata?.full_name || 'Vecino REVO',
+        seller_name: currentUser.user_metadata?.name || currentUser.user_metadata?.full_name || 'Vecino de Puerto Boyacá',
         seller_rating: 5.0,
         seller_verified: true,
+        seller_phone: formattedPhone,
       });
 
       if (insertError) throw insertError;
@@ -1191,12 +1148,11 @@ function PublishPage({ currentUser }: { currentUser: any }) {
   return (
     <div className="mx-auto max-w-4xl py-8">
       <div className="rounded-3xl border bg-card p-6 shadow-soft sm:p-10">
-        <p className="text-xs font-bold uppercase tracking-widest text-secondary">Tu próximo intercambio</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-secondary">Puerto Boyacá · Nuevo intercambio</p>
         <h1 className="mt-1 text-3xl font-bold text-primary">Publicar algo</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Es gratis, rápido y llega a personas cerca de ti.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Es gratis, rápido y llega a compradores en tu municipio.</p>
 
         <form onSubmit={submit} className="mt-8 space-y-6">
-          {/* SECCIÓN DE GALERÍA Y PREVISUALIZACIÓN */}
           <div>
             <label className="block text-sm font-semibold text-primary">
               Fotografías del producto <span className="text-xs font-normal text-muted-foreground">(Máximo 5 fotos)</span>
@@ -1217,7 +1173,6 @@ function PublishPage({ currentUser }: { currentUser: any }) {
               />
             </label>
 
-            {/* GALERÍA DE VISTA PREVIA */}
             {previews.length > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {previews.map((src, index) => (
@@ -1242,7 +1197,6 @@ function PublishPage({ currentUser }: { currentUser: any }) {
             )}
           </div>
 
-          {/* RESTO DE CAMPOS DEL FORMULARIO */}
           <div>
             <label className="block text-sm font-semibold text-primary">Título del aviso</label>
             <input
@@ -1280,7 +1234,7 @@ function PublishPage({ currentUser }: { currentUser: any }) {
                 min={0}
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                placeholder="Ej. 450000"
+                placeholder="Ej. 6800000"
                 className="mt-2 w-full rounded-xl border bg-background px-4 py-3 text-sm text-primary outline-none focus:border-secondary"
               />
             </div>
@@ -1298,30 +1252,41 @@ function PublishPage({ currentUser }: { currentUser: any }) {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-primary">Localidad (Puerto Boyacá)</label>
+              <label className="block text-sm font-semibold text-primary">Barrio / Sector (Puerto Boyacá)</label>
               <select
                 value={location}
                 onChange={(e) => setListingLocation(e.target.value)}
                 className="mt-2 w-full rounded-xl border bg-background px-4 py-3 text-sm text-primary outline-none focus:border-secondary"
               >
-                <option value="Centro">Centro</option>
-                <option value="Pueblo Nuevo">Pueblo Nuevo</option>
-                <option value="El Carmen">El Carmen</option>
-                <option value="San Antonio">San Antonio</option>
-                <option value="2 y Medio">2 y Medio</option>
-                <option value="Puerto Romero">Puerto Romero</option>
+                {publishLocations.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-sm font-semibold text-primary">Teléfono WhatsApp de contacto</label>
+              <input
+                required
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="Ej. 3124567890"
+                className="mt-2 w-full rounded-xl border bg-background px-4 py-3 text-sm text-primary outline-none focus:border-secondary"
+              />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-primary">Descripción</label>
+            <label className="block text-sm font-semibold text-primary">Descripción y ficha técnica</label>
             <textarea
               required
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe el estado del producto, accesorios incluidos o detalles importantes..."
+              placeholder="Si es motocicleta indica modelo, kilometraje, cilindraje, SOAT y tecnomecánica al día..."
               className="mt-2 w-full rounded-xl border bg-background px-4 py-3 text-sm text-primary outline-none focus:border-secondary"
             />
           </div>
@@ -1350,7 +1315,7 @@ function PublishPage({ currentUser }: { currentUser: any }) {
   );
 }
 
-// Perfil del usuario
+// --- PERFIL DEL VENDEDOR ---
 
 function SellerProfilePage({ currentUser }: { currentUser?: any }) {
   const { sellerId = '' } = useParams<{ sellerId: string }>();
@@ -1380,13 +1345,13 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
         price: Number(row.price),
         description: row.description,
         condition: row.condition || 'Usado',
-        location: row.location || 'Puerto Boyacá',
+        location: row.location || 'Centro',
         image: row.image,
         createdAt: row.created_at,
         status: row.status,
         seller: {
           id: row.seller_id,
-          name: row.seller_name || 'Vecino REVO',
+          name: row.seller_name || 'Vecino de Puerto Boyacá',
           rating: Number(row.seller_rating || 5.0),
           verified: Boolean(row.seller_verified),
           phone: row.seller_phone || null,
@@ -1416,7 +1381,7 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
 
   const sellerInfo = sellerListings[0]?.seller || {
     id: sellerId,
-    name: defaultName || 'Vecino REVO',
+    name: defaultName || 'Vecino de Puerto Boyacá',
     rating: 5.0,
     verified: true,
   };
@@ -1472,7 +1437,6 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
 
   return (
     <div className="py-8 animate-fade">
-      {/* CABECERA DEL PERFIL */}
       <div className="rounded-3xl border bg-card p-6 shadow-soft sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
@@ -1524,7 +1488,6 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
         </div>
       </div>
 
-      {/* PUBLICACIONES ACTIVAS */}
       <section className="mt-10">
         <h2 className="text-xl font-bold text-primary">
           {isOwnProfile ? `Tus publicaciones activas (${activeListings.length})` : `En venta actualmente (${activeListings.length})`}
@@ -1554,7 +1517,6 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
         )}
       </section>
 
-      {/* HISTORIAL DE VENDIDOS (VISIBLE PARA EL DUEÑO) */}
       {isOwnProfile && soldListings.length > 0 && (
         <section className="mt-12">
           <h2 className="text-xl font-bold text-primary">
@@ -1576,13 +1538,12 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
         </section>
       )}
 
-      {/* REPUTACIÓN Y CALIFICACIÓN ABIERTA */}
       <section className={`mt-14 grid gap-8 ${isOwnProfile ? 'grid-cols-1' : 'lg:grid-cols-[1fr_1.2fr]'}`}>
         {!isOwnProfile && (
           <div className="h-fit rounded-3xl border bg-card p-6 shadow-soft">
             <h3 className="text-lg font-bold text-primary">Calificar a este vendedor</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              ¿Ya hiciste trato con {sellerInfo.name}? Cuéntale a la comunidad si es confiable. No necesitas cuenta para opinar.
+              ¿Ya hiciste trato con {sellerInfo.name}? Cuéntale a la comunidad de Puerto Boyacá si es confiable.
             </p>
 
             <form onSubmit={handleReviewSubmit} className="mt-5 space-y-4">
@@ -1629,7 +1590,7 @@ function SellerProfilePage({ currentUser }: { currentUser?: any }) {
                   rows={3}
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
-                  placeholder="Ej. Muy cumplido, el producto estaba tal como en las fotos..."
+                  placeholder="Ej. Muy cumplido, la moto estaba tal como en las fotos..."
                   className="mt-1.5 w-full rounded-xl border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-secondary"
                 />
               </div>
@@ -1761,14 +1722,14 @@ function AuthCard({ register = false }: { register?: boolean }) {
           {register ? 'Tu comunidad empieza aquí.' : 'Comprar cerca se siente mejor.'}
         </h1>
         <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">
-          Publica lo que ya no usas, descubre tesoros cerca de ti y conecta con personas de Puerto Boyacá.
+          Publica lo que ya no usas, descubre motocicletas y artículos cerca de ti y conecta con personas de Puerto Boyacá.
         </p>
       </div>
 
       <div className="mx-auto w-full max-w-md">
         <div className="rounded-3xl border bg-card p-6 shadow-soft sm:p-9">
           <p className="text-xs sm:text-sm font-semibold text-secondary">
-            {register ? 'Únete a REVO' : 'Tu cuenta'}
+            {register ? 'Únete a REVO Puerto Boyacá' : 'Tu cuenta'}
           </p>
           <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-primary">
             {register ? 'Crea tu cuenta' : 'Ingresa a tu cuenta'}
